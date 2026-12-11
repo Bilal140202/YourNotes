@@ -69,6 +69,7 @@ ansaribilal.com</string>
     <string name="modules_designsystem_colors">Цвета</string>
     <string name="modules_designsystem_rename_label_detail">"Мы удалим метку и удалим ее из всех ваших заметок. Ваши заметки не будут удалены"</string>
     <string name="modules_designsystem_empty_notes">Нет заметок</string>
+    <string name="modules_designsystem_empty_notes_subtitle">Идеи, списки, голосовые заметки — всё офлайн</string>
     <string name="modules_designsystem_checked_items_value">+ %1$d отмеченных элементов</string>
     <string name="modules_designsystem_rename_details">"Мы удалим метку и удалим ее из всех ваших заметок. Ваши заметки не будут удалены"</string>
     <string name="modules_designsystem_clear_canvas">Очистить холст</string>
