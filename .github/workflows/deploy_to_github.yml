@@ -43,8 +43,12 @@ jobs:
           distribution: 'zulu'
           java-version: 21
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v2
+      # The runner image ships the Android SDK; android-actions/setup-android@v2 fails
+      # on it with "Failed to find package 'tools'", so just point the build at it.
+      - name: Locate the Android SDK
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
+          echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" >> "$GITHUB_PATH"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -92,8 +96,12 @@ jobs:
           distribution: 'zulu'
           java-version: 21
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v2
+      # The runner image ships the Android SDK; android-actions/setup-android@v2 fails
+      # on it with "Failed to find package 'tools'", so just point the build at it.
+      - name: Locate the Android SDK
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
+          echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" >> "$GITHUB_PATH"
 
       - name: Download the release APK
         uses: actions/download-artifact@v4
