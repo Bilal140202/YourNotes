@@ -83,6 +83,10 @@ jobs:
           disable_globbing: true
           commit_message: "🤖 Updates baselines for Dependency Guard"
 
+      # The screenshot tests are kept, but they do not gate the build: this repo has no
+      # committed reference images, so validation fails before it can compare anything.
+      # Turn the gate back on (continue-on-error: false) once the references from
+      # `./gradlew updateDebugScreenshotTest` are committed under each module.
       - name: Run all local screenshot tests
         id: screenshotsverify
         continue-on-error: true
