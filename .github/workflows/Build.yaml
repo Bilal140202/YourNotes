@@ -86,7 +86,7 @@ jobs:
       - name: Run all local screenshot tests
         id: screenshotsverify
         continue-on-error: true
-        run: ./gradlew validateFossReliantDebugScreenshotTest
+        run: ./gradlew validateDebugScreenshotTest
 
       - name: Prevent pushing new screenshots if this is a fork
         id: checkfork_screenshots
@@ -100,7 +100,7 @@ jobs:
         id: screenshotsrecord
         if: steps.screenshotsverify.outcome == 'failure' && github.event_name == 'pull_request'
         run: |
-          ./gradlew updateFossReliantDebugScreenshotTest
+          ./gradlew updateDebugScreenshotTest
 
       - name: Push new screenshots if available
         uses: stefanzweifel/git-auto-commit-action@v5
@@ -119,7 +119,7 @@ jobs:
       # release build
 
       - name: Build all build type and flavor permutations
-        run: ./gradlew assembleFossReliant :benchmarks:assembleFossReliant
+        run: ./gradlew assembleDebug :benchmarks:assembleDebug
           -x pixel6Api33FossReliantNonMinifiedReleaseAndroidTest
           -x pixel6Api33FossReliantNonMinifiedBenchmarkAndroidTest
           -x collectFossReliantNonMinifiedReleaseBaselineProfile
@@ -148,7 +148,7 @@ jobs:
           files: ./**/build/test-results/**/*.xml
 
       - name: Check lint
-        run: ./gradlew lintFossReliantRelease
+        run: ./gradlew lintRelease
 
       - name: Upload lint reports (HTML)
         if: always()
@@ -158,10 +158,10 @@ jobs:
           path: '**/build/reports/lint-results-*.html'
 
       - name: Check badging
-        run: ./gradlew checkFossReliantReleaseBadging
+        run: ./gradlew checkReleaseBadging
 
       - name: Generate coverage reports for Jvm
-        run: ./gradlew koverXmlReportFossReliantDebug; ./gradlew koverHtmlReportFossReliantDebug   #koverHtmlReportJvm
+        run: ./gradlew koverXmlReportDebug; ./gradlew koverHtmlReportDebug   #koverHtmlReportJvm
 
       #      - name: Add coverage report to PR
       #        id: kover
