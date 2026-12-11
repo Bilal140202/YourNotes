@@ -122,12 +122,10 @@ jobs:
       # https://android-review.googlesource.com/c/platform/frameworks/support/+/2602790 landed in a
       # release build
 
+      # assembleDebug does not run instrumented tests, so the old -x exclusions were only
+      # naming managed-device and flavor tasks that no longer exist (and failing the build).
       - name: Build all build type and flavor permutations
         run: ./gradlew assembleDebug
-          -x pixel6Api33FossReliantNonMinifiedReleaseAndroidTest
-          -x pixel6Api33FossReliantNonMinifiedBenchmarkAndroidTest
-          -x collectFossReliantNonMinifiedReleaseBaselineProfile
-          -x collectFossReliantNonMinifiedBenchmarkBaselineProfile
 
       - name: Upload build outputs (APKs)
         uses: actions/upload-artifact@v4
