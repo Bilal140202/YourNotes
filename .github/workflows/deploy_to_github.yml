@@ -72,7 +72,12 @@ jobs:
           if grep -qi "cn=android debug" certs.txt; then
             echo "::error::release APK is signed with the debug key"; exit 1
           fi
-          grep -qi "$RELEASE_CERT_SHA256" certs.txt || {
+          # apksigner prints the digest in lowercase with no separators; compare normalised.
+          WANT="$(echo "$RELEASE_CERT_SHA256" | tr -d ':' | tr 'A-Z' 'a-z')"
+          GOT="$(grep -oiE 'certificate SHA-256 digest: [0-9a-f]+' certs.txt | head -1 | awk '{print tolower($NF)}')"
+          echo "want $WANT"
+          echo "got  $GOT"
+          [ "$WANT" = "$GOT" ] || {
             echo "::error::release APK is not signed with the YourNotes release key"; cat certs.txt; exit 1; }
           echo "signed with the YourNotes release key"
 
