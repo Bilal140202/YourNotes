@@ -1,8 +1,11 @@
 name: Deploy to Play Store and Firebase
 
 on:
-  push:
-    branches: [ "test" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
