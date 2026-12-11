@@ -7,6 +7,10 @@ name: PlayStore Release with Bundle and map text
 on: workflow_dispatch
 
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
