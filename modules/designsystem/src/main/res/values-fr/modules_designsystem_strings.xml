@@ -69,6 +69,7 @@ ansaribilal.com</string>
     <string name="modules_designsystem_colors">Couleurs</string>
     <string name="modules_designsystem_rename_label_detail">"Nous allons supprimer le libellé et le retirer de toutes vos notes Keep. Vos notes ne seront pas supprimées"</string>
     <string name="modules_designsystem_empty_notes">Notes vides</string>
+    <string name="modules_designsystem_empty_notes_subtitle">Idées, listes, mémos vocaux — tout hors ligne</string>
     <string name="modules_designsystem_checked_items_value">+ %1$d éléments cochés</string>
     <string name="modules_designsystem_rename_details">"Nous allons supprimer le libellé et le retirer de toutes vos notes Keep. Vos notes ne seront pas supprimées"</string>
     <string name="modules_designsystem_clear_canvas">Effacer le canevas</string>
