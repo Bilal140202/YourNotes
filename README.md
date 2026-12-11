@@ -1,5 +1,25 @@
 # YourNotes
 
+**Status, December 2026.** An offline-first Android notes app: text notes, checklists,
+reminders, labels, audio notes and drawings, stored locally with no account.
+
+What is true today:
+- CI builds, lints and tests on every pull request and on demand, and installs and opens
+  the built APK on API 26 and API 30 emulators. Both instrumentation jobs pass.
+- Releases from 1.2.2 onwards are signed with the YourNotes release key, whose
+  certificate fingerprint is in `SIGNING.md`. Every earlier release, up to and including
+  v1.2.1, was a **debug build**, not a release build.
+- The release workflow publishes only on a version tag. A manual dispatch builds and
+  proves the APK but cannot publish.
+
+What is not true, or not done:
+- The screenshot tests exist but do not gate anything: this repo has no committed
+  reference images. The workflow says so where the gate would be.
+- Nothing has been uploaded to the Play Store from CI. The Play workflows are present and
+  have never run to completion, because there are no Play credentials in this repo.
+- The feature list below is what the code intends to do. It has not been verified
+  feature by feature on a device, and it was written before the CI was ever green.
+
 [<img src="/images/ic_launcher-playstore.png" align="left"
 width="200" hspace="10" vspace="10">](/images/ic_launcher-playstore.png)
 
