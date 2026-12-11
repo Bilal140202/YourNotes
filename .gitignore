@@ -29,3 +29,8 @@ local.properties
 *.jks.asc
 keystore.properties
 release-key.properties
+
+# signing material never enters the repo
+*.jks
+*.keystore
+keystore.properties
