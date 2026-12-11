@@ -8,10 +8,8 @@ name: Build all and test
 #on: workflow_dispatch
 
 on:
-  push:
-    branches:
-      - develop
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: build-${{ github.ref }}
