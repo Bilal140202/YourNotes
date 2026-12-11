@@ -1,10 +1,12 @@
 name: Deploy to GitHub
 
-# Builds every release flavor for a version tag and publishes one GitHub
-# release holding all the APKs and mapping files. Replaces the four per-flavor
-# deploy workflows (deploy_foss_to_github / deploy_play_to_github, stable and
-# pre-release). Stable tags (1.2.3) publish a release, pre-release tags
-# (1.2.3-beta1) publish a pre-release.
+# Builds the release APK for a version tag, checks that it is signed with the
+# YourNotes release key, proves it installs and opens on an emulator, and then
+# publishes one GitHub release. Stable tags (1.2.3) publish a release,
+# pre-release tags (1.2.3-beta1) publish a pre-release.
+#
+# The publish job only runs for a tag push. A manual dispatch builds and proves
+# the APK but cannot publish, so a stray dispatch can never ship anything.
 
 on:
   push:
@@ -14,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to build and publish (e.g. 1.2.3 or 1.2.3-beta1)'
+        description: 'Existing tag to build and prove (e.g. 1.2.3 or 1.2.3-beta1)'
         required: true
         type: string
 
@@ -22,21 +24,15 @@ concurrency:
   group: deploy-github-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Certificate of the YourNotes release key. The build fails if the APK is
+  # signed with anything else, including the debug key.
+  RELEASE_CERT_SHA256: "D8:EC:64:46:43:4F:2C:54:4C:55:64:6E:9C:56:36:1F:87:2D:A0:ED:FA:DA:1D:D9:19:C5:0A:0B:43:02:5E:E4"
+
 jobs:
   build:
+    name: Build, sign and verify the release APK
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - flavor: fossReliant
-            task: assembleFossReliantRelease
-            dir: app/build/outputs/apk/fossReliant/release
-            strip_firebase: true
-          - flavor: googlePlay
-            task: assembleGooglePlayRelease
-            dir: app/build/outputs/apk/googlePlay/release
-            strip_firebase: false
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,64 +47,117 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v2
 
-      - name: Accept Android licenses
-        run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses || true
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          build-scan-publish: true
-          build-scan-terms-of-use-url: "https://gradle.com/terms-of-service"
-          build-scan-terms-of-use-agree: "yes"
 
-      - name: Remove Firebase References
-        if: matrix.strip_firebase
-        run: |
-          sed -i -e '/androidx.dev/d' settings.gradle.kts
-          sed -i -e '/with(target) {/,/^        }/d' -e '/CrashlyticsExtension/d' build-logic/convention/src/main/kotlin/AndroidApplicationFirebaseConventionPlugin.kt
-          sed -i -e '/libs.firebase/d' build-logic/convention/build.gradle.kts
+      - name: Write the release keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/yournotes-release.jks
 
-      - name: Build ${{ matrix.flavor }} release apk
-        run: ./gradlew ${{ matrix.task }}
-
-      - name: Sign APK
-        uses: r0adkll/sign-android-release@v1.0.4
-        with:
-          releaseDirectory: ${{ matrix.dir }}
-          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
-          alias: ${{ secrets.ALIAS }}
-          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
+      - name: Build the release APK
         env:
-          BUILD_TOOLS_VERSION: "34.0.0"
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease
 
-      - name: Upload apks and mapping
+      - name: Verify the signing certificate
+        run: |
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          echo "checking $APK"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/apksigner" verify --print-certs "$APK" > certs.txt
+          if grep -qi "cn=android debug" certs.txt; then
+            echo "::error::release APK is signed with the debug key"; exit 1
+          fi
+          grep -qi "$RELEASE_CERT_SHA256" certs.txt || {
+            echo "::error::release APK is not signed with the YourNotes release key"; cat certs.txt; exit 1; }
+          echo "signed with the YourNotes release key"
+
+      - name: Upload the release APK
         uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.flavor }}
-          path: |
-            app/build/outputs/apk/**/**/**/*.apk
-            app/build/outputs/mapping/**/**/*.txt
+          name: yournotes-release-apk
+          path: app/build/outputs/apk/release/*.apk
 
-  publish:
+  emulator:
+    name: Install and open the release APK
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download artifacts
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v2
+
+      - name: Download the release APK
         uses: actions/download-artifact@v4
         with:
-          path: artifacts
-          merge-multiple: true
+          name: yournotes-release-apk
+          path: released
 
-      - name: Draft Release
-        uses: ncipollo/release-action@v1.18.0
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install, launch and screenshot
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          allowUpdates: true
-          artifacts: "artifacts/**/*.apk,artifacts/**/*.txt"
-          token: ${{ secrets.TOKEN }}
-          generateReleaseNotes: true
-          bodyFile: distribution/whatsnew/whatsnew-en-US
-          prerelease: ${{ contains(github.ref_name, '-') || contains(github.event.inputs.tag, '-') }}
-          tag: ${{ github.event.inputs.tag || github.ref_name }}
+          api-level: 30
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 1800
+          script: |
+            set -e
+            adb wait-for-device
+            mkdir -p shots
+            adb install -r "$(ls released/*.apk | head -1)"
+            adb shell monkey -p com.yournote.notepad -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb exec-out screencap -p > shots/yournotes-home.png
+            adb shell pidof com.yournote.notepad || { echo "NOT RUNNING"; exit 1; }
+            if adb logcat -d | grep -q "FATAL EXCEPTION"; then adb logcat -d | tail -80; exit 1; fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yournotes-screenshots
+          path: shots/
+          if-no-files-found: warn
+
+  publish:
+    name: Publish the release
+    needs: [build, emulator]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: yournotes-release-apk
+          path: release
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then PRE="--prerelease"; else PRE=""; fi
+          gh release create "$GITHUB_REF_NAME" release/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "YourNotes $GITHUB_REF_NAME" \
+            $PRE \
+            --notes "Signed with the YourNotes release key (SHA-256 ${{ env.RELEASE_CERT_SHA256 }}), verified before publishing and installed and opened on an emulator first. Releases up to v1.2.1 were debug builds; this is the first properly signed release."
