@@ -24,7 +24,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.metrics.performance.JankStats
-import com.google.android.play.core.review.ReviewManagerFactory
 import com.yournote.analytics.AnalyticsHelper
 import com.yournote.analytics.LocalAnalyticsHelper
 import com.yournote.data.util.NetworkMonitor
