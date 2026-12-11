@@ -1,0 +1,114 @@
+name: Deploy to GitHub
+
+# Builds every release flavor for a version tag and publishes one GitHub
+# release holding all the APKs and mapping files. Replaces the four per-flavor
+# deploy workflows (deploy_foss_to_github / deploy_play_to_github, stable and
+# pre-release). Stable tags (1.2.3) publish a release, pre-release tags
+# (1.2.3-beta1) publish a pre-release.
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and publish (e.g. 1.2.3 or 1.2.3-beta1)'
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-github-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flavor: fossReliant
+            task: assembleFossReliantRelease
+            dir: app/build/outputs/apk/fossReliant/release
+            strip_firebase: true
+          - flavor: googlePlay
+            task: assembleGooglePlayRelease
+            dir: app/build/outputs/apk/googlePlay/release
+            strip_firebase: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v2
+
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-scan-publish: true
+          build-scan-terms-of-use-url: "https://gradle.com/terms-of-service"
+          build-scan-terms-of-use-agree: "yes"
+
+      - name: Remove Firebase References
+        if: matrix.strip_firebase
+        run: |
+          sed -i -e '/androidx.dev/d' settings.gradle.kts
+          sed -i -e '/with(target) {/,/^        }/d' -e '/CrashlyticsExtension/d' build-logic/convention/src/main/kotlin/AndroidApplicationFirebaseConventionPlugin.kt
+          sed -i -e '/libs.firebase/d' build-logic/convention/build.gradle.kts
+
+      - name: Build ${{ matrix.flavor }} release apk
+        run: ./gradlew ${{ matrix.task }}
+
+      - name: Sign APK
+        uses: r0adkll/sign-android-release@v1.0.4
+        with:
+          releaseDirectory: ${{ matrix.dir }}
+          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
+          alias: ${{ secrets.ALIAS }}
+          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+        env:
+          BUILD_TOOLS_VERSION: "34.0.0"
+
+      - name: Upload apks and mapping
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.flavor }}
+          path: |
+            app/build/outputs/apk/**/**/**/*.apk
+            app/build/outputs/mapping/**/**/*.txt
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Draft Release
+        uses: ncipollo/release-action@v1.18.0
+        with:
+          allowUpdates: true
+          artifacts: "artifacts/**/*.apk,artifacts/**/*.txt"
+          token: ${{ secrets.TOKEN }}
+          generateReleaseNotes: true
+          bodyFile: distribution/whatsnew/whatsnew-en-US
+          prerelease: ${{ contains(github.ref_name, '-') || contains(github.event.inputs.tag, '-') }}
+          tag: ${{ github.event.inputs.tag || github.ref_name }}
