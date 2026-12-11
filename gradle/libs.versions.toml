@@ -74,8 +74,8 @@ screenshot = "0.0.1-alpha09"
 kover = "0.9.1"
 
 
-versionName = "1.0.0"
-versionCode = "1"
+versionName = "1.2.2"
+versionCode = "3"
 
 telephoto = "0.16.0"
 lottieCompose = "6.6.7"
