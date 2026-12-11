@@ -159,6 +159,11 @@ jobs:
           name: lint-reports
           path: '**/build/reports/lint-results-*.html'
 
+      # The release build type requires the real keystore, so the badging check needs it too.
+      - name: Write the release keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/yournotes-release.jks
+
       - name: Check badging
         run: ./gradlew checkReleaseBadging
 
