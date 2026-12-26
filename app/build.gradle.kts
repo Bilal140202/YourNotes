@@ -9,7 +9,12 @@ plugins {
     id("yournote.android.application")
     id("yournote.android.application.compose")
     id("yournote.android.hilt")
+    alias(libs.plugins.dependencyGuard)
 
+}
+
+dependencyGuard {
+    configuration("releaseRuntimeClasspath")
 }
 
 android {
